@@ -1,30 +1,76 @@
-# Nostalji Film ve Dizi RSS (YouTube Data API)
+# Nostalji Arşivi — Netflix Tarzı Film/Dizi RSS 7.0 (BoardBlog renkleri)
 
-Tek bir `rss.xml` üretir. GitHub Actions 12 saatte bir çalışır.
+YouTube Data API v3 ile Türkçe dublaj ibareli film ve dizi videolarını bulur ve yalnızca `rss.xml` üretir. Her kayıt, BoardBlog forum temasının koyu cilt renkleriyle (`#19283C` kart, `#F5C542` vurgu, `#F1F5FA` yazı, `#A8B7CC` ikincil yazı) çizilmiş Netflix tarzı bir kart içerir: üstte duyarlı 16:9 sandbox'lı YouTube oynatıcı, altında tür etiketi, başlık, rozetler, gerçek verilerden kurulmuş kısa tanıtım metni, varsa yükleyicinin özeti ve "Video Bilgileri" listesi. İçerikte "Netflix" adı veya logosu kullanılmaz.
+
+## 7.0 sürümünde ne değişti
+
+**Tasarım:** Kırmızı/siyah Netflix paleti yerine temanın kendi CSS değişkenleri (`--page`, `--ink`, `--link`, `--muted`, `--line`, `--green`) kullanılır; kart BoardBlog koyu, mavi ve turuncu cildin hangisi açıksa onun renklerine bürünür. Değişkenlerin ardındaki yedek değerler BoardBlog koyu cildidir (`#19283C` kart, `#F5C542` vurgu). Gerçek tema CSS'iyle Chromium'da 360 / 768 / 1280 px genişliklerde ölçüldü: oynatıcı kutuya 0/0 ofsetle oturuyor, oran 16:9, yatay taşma yok.
+
+**Tema çakışması (kritik hata düzeltmesi):** Tema `.post-body iframe.BLOG_video_class` için `margin:10px 0`, `aspect-ratio:16/9` ve köşe yuvarlama tanımlar. Mutlak konumlu oynatıcı bundan etkilenip kutusundan 10 px kayıyordu. Iframe artık satır içi `margin:0; border-radius:0; aspect-ratio:auto; min-height:0` ile bunları sıfırlar.
+
+**Güvenlik:** Iframe'e `sandbox`, `referrerpolicy`, `allow` listesi ve `youtube-nocookie.com` eklendi; video kimliği `^[A-Za-z0-9_-]{11}$` ile doğrulanır, tüm metin kaçışlıdır. Konu gövdesinde tek URL vardır: iframe `src`. Başlık, kanal adı ve özetten tüm adresler, alan adları ve e-postalar temizlenir; doğrulayıcı gövdede ikinci bir URL, bağlantı, görünen metinde adres, betik veya `javascript:` bulursa dosyayı yazmaz.
+
+**SEO (Yoast):** Başlık `Ad [Bölüm] Türkçe Dublaj İzle` (≤ 60). Her kayıt için Media RSS alanları: `media:description` (≤ 155 karakter, anahtar ifadeyi içerir), `media:keywords` (ilk sıra odak anahtar ifade, en çok 6) ve `media:thumbnail`. Gövdede `h2`, "… Özeti" ve "Video Bilgileri" alt başlıkları bulunur.
+
+**İçerik:** Yalnızca YouTube'un döndürdüğü veriler kullanılır (ad, süre, HD, yükleme tarihi, kanal, başlıktaki `(yıl)`, yükleyici özeti). Tanıtım cümlesi üç farklı kalıptan kimlik özetine göre seçilir; uydurma yorum yoktur.
+
+**Düzeltilen hatalar (v6'ya göre):**
+- `CIVIL`, `LIVI` gibi BÜYÜK HARFLİ sözcükler Romen rakamı sanılıp büyük harf kalıyordu; artık yalnızca geçerli rakamlar (II, XIV) korunur. `SPIDER-MAN` → `Spider-Man`.
+- "Dedektif şüpheliyi **takip eder**…" gibi olay örgüsü cümleleri "takip et" reklamı sanılıp siliniyordu; reklam eşleşmesi kelime sınırlıdır.
+- `youtu.be/…`, `bit.ly/…`, `goo.gl/…` bağlantıları özette kalıyordu.
+- "Türkçe Dublaj Full Film İzle" gibi SEO satırları ve virgüllü anahtar kelime yığınları özetten ayıklanır.
+- Özet kırpılınca sınırı 1 karakter aşabiliyor, cümle sonu tam sınırda ise kaçırılıyordu.
+- Yinelenen kayıt tespiti: "5. Bölüm" ve "Bölüm 5" artık aynı bölümdür; Türkçe olmayan harfli başlıklar birbirine karışmaz.
+- Yalnızca gürültüden oluşan başlıklar ("Türkçe Dublaj Full Film HD") "İsimsiz Yapım" olarak yayımlanmıyor, atlanıyor.
+- `BOLUM`, `DIZI` gibi ASCII yazılmış büyük harfli başlıklar dizi olarak tanınır.
+- `P1DT2H` gibi gün içeren süreler 0 sayılıyordu.
+- Saniyelik hız sınırı (`rateLimitExceeded`) günlük kota sanılıp aramayı bitiriyordu; artık bekleyip yeniden denenir. Yalnızca `quotaExceeded`/`dailyLimitExceeded` aramayı sonlandırır.
+- Geçersiz tarihte `datetime.now()` çıktıyı her çalıştırmada değiştiriyordu; sabit değere çevrildi (gereksiz commit yok).
+- Arama artık sunucu tarafında `videoEmbeddable`, `videoSyndicated` ve film sorgularında `videoDuration=long` ile süzülür (kota harcamadan daha isabetli aday).
+
+## İçerik kapsamı ve filtreler
+
+- Yıl/dönem filtresi yoktur; yerli ve yabancı yapımlar aranır.
+- Dublaj ibaresi başlıkta aranır; açıklamada yalnızca ilk 600 karakterde ve başlık "altyazılı" demiyorsa kabul edilir.
+- Film ve dizi bölümü en az 60 dk (`FILM_MIN_SECONDS`/`SERIES_MIN_SECONDS`, tüm aramalar `videoDuration=long`); video herkese açık, işlenmiş, gömülebilir, canlı yayın değil ve Türkiye'de oynatılabilir olmalı.
+- En fazla 200 kayıt, en yeni yüklenen önce.
+- Özet: temizlenmiş açıklama en az 70 karakter ve 10 kelime ise gösterilir; yoksa özet bölümü hiç çıkmaz.
 
 ## Kurulum
-1. ZIP içeriğini GitHub deponuzun kök dizinine yükleyin.
-2. Google Cloud Console'da bir proje oluşturun ve **YouTube Data API v3** etkinleştirin.
-3. API anahtarı oluşturun. Anahtarı mümkünse HTTP/API kısıtlamalarıyla koruyun; YouTube Data API v3 kısıtlamasını seçin.
-4. GitHub deposunda **Settings → Secrets and variables → Actions → New repository secret** yolunu açın.
-5. Secret adı `YOUTUBE_API_KEY`, değeri Google Cloud'dan aldığınız API anahtarı olsun.
-6. **Actions → Update RSS → Run workflow** ile ilk çalıştırmayı başlatın.
-7. GitHub Pages'i `main` dalı ve `/ (root)` klasörü üzerinden yayımlayın.
-8. RSS adresiniz: `https://KULLANICI.github.io/DEPO-ADI/rss.xml`
 
-## Filtreler
-- Film ve dizi videoları için minimum süre 90 dakikadır.
-- YouTube aramasında HD ve uzun video filtresi kullanılır; ayrıntıda 90 dakika ve gömülebilir olma durumu tekrar kontrol edilir.
-- En fazla 100 kayıt, en yeniden eskiye sıralanır.
-- Aynı video kimliği tekrarlanmaz; filmlerde başlık tekrarları da ayıklanır.
-- Dizi kayıtları farklı video kimlikleriyle ayrı ayrı kalabilir.
-- RSS içeriğinde video iframe'i ve varsa açıklama metni bulunur.
-- Başlık 60 karakteri aşmaz.
-- Yalnızca `rss.xml` yayın çıktısı olarak değiştirilir.
+1. ZIP içeriğini deponun köküne çıkarın (`generate_rss.py`, `rss.xml`, `tests/`, `.github/`, `.nojekyll` kökte olmalı).
+2. YouTube Data API v3 etkin bir API anahtarı oluşturun.
+3. **Settings → Secrets and variables → Actions** altında `YOUTUBE_API_KEY` secret'ını ekleyin.
+4. GitHub Pages'i `main` / `(root)` olarak açın.
+5. **Actions → Update Film-Dizi RSS → Run workflow** ile ilk çalıştırmayı yapın.
+6. Feed: `https://illiogullari-coder.github.io/Filmler/rss.xml`
 
-## Önemli sınırlar
-YouTube Data API üretim yılını veya ses dilini güvenilir biçimde bildirmez. Arama ifadeleri Türkçe dublajı hedefler; Türkçe dublajı kesin garanti etmez. `videoDefinition=high` HD araması yapar. API, 1990–2026 üretim yıllarını kesin bir yapım yılı filtresi olarak uygulayamaz; bulunan videoların yükleme tarihi RSS sıralaması için kullanılır. Video yükleyicisinin yayın hakkı ayrıca doğrulanmalıdır.
+Depoda eskiden `__pycache__` commit edildiyse bir kez temizleyin: `git rm -r --cached __pycache__ tests/__pycache__`
 
-API kotası: Her `search.list` çağrısı 100 birim, `videos.list` çağrısı 1 birimdir. Bu proje dört arama yapar; günde iki çalıştırma için yaklaşık 800 arama birimi/gün tüketir (video ayrıntı çağrıları buna az miktarda eklenir). Varsayılan günlük kota genellikle bunun üzerindedir; Google Cloud projenizdeki gerçek kotayı kontrol edin.
+## Blogger/BoardBlog botu için notlar
 
-API hatası olursa mevcut RSS dosyası korunur. Uygun video bulunamazsa mevcut RSS korunur ve iş akışı başarısız görünmez.
+- Gövde hem `<description>` hem `<content:encoded>` içindedir; bot hangisini okursa okusun iframe gelir.
+- SEO alanları `media:description` (arama açıklaması), `media:keywords` (etiket/anahtar kelime) ve `media:thumbnail` (kapak; konu gövdesinde görsel/URL yoktur, bu alan yalnızca RSS'tedir) içindedir. Bunlar RSS'e eklenmiş standart Media RSS alanlarıdır; botunuz okumuyorsa yok sayılır ve gövde bozulmaz. Botun bunları Blogger "arama açıklaması" ve etiket alanlarına yazması için bot kodunda okunması gerekir.
+- `<category>` sırası değişmedi: ilki tür (Film/Dizi), ikincisi `Türkçe Dublaj`.
+
+## API kotası
+
+`search.list` çağrısı 100 birimdir. 10 sorgu × en fazla 2 sayfa ≈ 2.000 birim; `videos.list` (≤ 1.200 kimlik, 50'şerli) ≈ 24 birim. 12 saatte bir çalışma, üst sınırda yaklaşık 4.048 birim/gün tüketir; varsayılan günlük 10.000 birimin altındadır. Manuel çalıştırmalar eklenir.
+
+## Bilinen teknik sınırlar
+
+- YouTube, ses dilini ve dublaj kalitesini güvenilir bir alan olarak vermez; sistem başlık/açıklamadaki açık ibareye dayanır. Yanlış etiketli videolar %100 elenemez.
+- YouTube araması platformun tamamını taramaz; "tüm filmler" garanti edilemez.
+- Film/dizi ayrımı sezgiseldir (başlık ifadeleri, süre, arama oyları); çok nadir yanlışlar olabilir.
+- `embeddable=true`, videonun sonradan silinmeyeceğini garanti etmez; silinenler sonraki çalıştırmada elenir.
+- Açıklama resmî film özeti olmayabilir; oyuncu/yönetmen gibi bilgiler yalnızca yükleyici yazdıysa yer alır.
+- BÜYÜK HARFLİ başlıkta noktasız `I` içeren Türkçe sözcükler (ör. `KIZ`), Türkçe harf içermiyorsa İngilizce kuralıyla `Kiz` olur; sözlük olmadan ayırt edilemez.
+- 60 karakter kuralı teknik bir sınırdır; arama sıralaması garantisi değildir.
+- Blogger/BoardBlog'un kendi içerik temizleyicisi satır içi CSS'i kısıtlarsa kart sadeleşir, ancak iframe çalışır.
+
+## Yerel test
+
+```bash
+python -m unittest discover -s tests -v
+```
+Yalnızca Python 3.10+ standart kütüphanesi gerekir (Actions: 3.12).
