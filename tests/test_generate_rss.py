@@ -262,6 +262,24 @@ class FeedTests(unittest.TestCase):
         with patch.object(rss, "OUTPUT", path):
             self.assertEqual(rss.parse_existing()[0]["kind"], "Dizi")
 
+    def test_bare_or_odd_scheme_never_leaves_stray_url_marker(self):
+        """Run 134180778921: a lone "https://" in a description made the validator abort."""
+        for junk in ("Kaynak https://\nSon", "ftp://x.y/z", "hxxp://evil", "https ://site",
+                     "foohttps://x.com/a", "rtmp://a/b", "Kaynak:https://x.com", "http:// "):
+            summary = rss.clean_summary(LONG_SYNOPSIS + " " + junk + " Devam eder.")
+            self.assertNotIn("://", summary, junk)
+            self.assertIn("Karakterler", summary)
+            video = make_video(summary=LONG_SYNOPSIS + "\n" + junk,
+                               title=rss.seo_title("Kayıp Şehir " + junk + " Türkçe Dublaj", "Film"),
+                               channel=rss.strip_urls("Kanal " + junk))
+            self.assertNotIn("://", video["title"] + video["channel"], junk)
+            self._write([video])          # validate_feed must accept it (raised before the fix)
+
+    def test_plain_colons_and_times_survive_url_cleanup(self):
+        text = LONG_SYNOPSIS + " Saat 10:30 başlar, oran 3:2. Ahmet: Merhaba."
+        self.assertIn("10:30", rss.clean_summary(text))
+        self.assertIn("Ahmet: Merhaba.", rss.clean_summary(text))
+
 
 class ApiTests(unittest.TestCase):
     def test_quota_error_stops_search_gracefully(self):
