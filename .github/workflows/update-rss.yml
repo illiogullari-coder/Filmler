@@ -15,7 +15,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -25,10 +25,9 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install dependency
-        run: pip install -r requirements.txt
-
-      - name: Generate only rss.xml
+      - name: Generate RSS with YouTube Data API
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
         run: python generate_rss.py
 
       - name: Publish rss.xml only
