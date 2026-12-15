@@ -676,6 +676,12 @@ IFRAME_ALLOW = ("accelerometer; autoplay; clipboard-write; encrypted-media; "
                 "gyroscope; picture-in-picture; web-share")
 IFRAME_SANDBOX = ("allow-scripts allow-same-origin allow-presentation "
                   "allow-popups allow-popups-to-escape-sandbox")
+# How the player reaches a post:
+#   "theme"  - a bare watch URL as plain text. BoardBlog's own script turns it into its
+#              responsive ``iframe.BLOG_video_class`` (full width, 16:9), so nothing in
+#              the post depends on inline CSS/classes that the forum's importer strips.
+#   "iframe" - the self-contained sandboxed iframe (needs a reader that keeps inline CSS).
+PLAYER_MODE = "theme"
 
 
 def _esc(text: str) -> str:
@@ -730,6 +736,21 @@ def make_embed(video_id: str, title: str) -> str:
         f'margin:0;padding:0;border:0;border-radius:0;aspect-ratio:auto;background:{C_PLAYER};"></iframe>'
         '</div>'
     )
+
+
+def watch_url(video_id: str) -> str:
+    return f"https://www.youtube.com/watch?v={video_id}"
+
+
+def make_player(video_id: str, title: str) -> str:
+    """Player block of a post, according to ``PLAYER_MODE``."""
+    if PLAYER_MODE == "iframe":
+        return make_embed(video_id, title)
+    if not YOUTUBE_ID_RE.fullmatch(video_id or ""):
+        raise ValueError("Geçersiz YouTube video kimliği")
+    # plain text on its own line: the theme script replaces it with the player
+    return (f'<p style="margin:0;padding:12px 20px 0;color:{C_MUTED};font-size:13px;'
+            f'line-height:1.5;word-break:break-all;">{watch_url(video_id)}</p>')
 
 
 # ----------------------------------------------- facts, lead text, SEO fields
@@ -854,7 +875,7 @@ def render_content(video: dict) -> str:
         f'<div style="box-sizing:border-box;width:100%;max-width:920px;margin:16px auto;'
         f'background:{C_CARD};color:{C_TEXT};border:1px solid {C_LINE};border-top:3px solid {C_GOLD};'
         f'border-radius:8px;overflow:hidden;font-family:{FONT};line-height:1.6;">',
-        make_embed(video["id"], video["title"]),
+        make_player(video["id"], video["title"]),
         '<div style="padding:18px 20px 20px;padding:clamp(14px,3.5vw,24px);">',
         f'<div style="margin:0 0 6px;color:{C_GOLD};font-size:12px;font-weight:700;'
         f'letter-spacing:2px;">{KIND_LABEL[kind]}</div>',
@@ -967,15 +988,24 @@ def validate_feed(path: Path, expected_items: int) -> None:
             raise ValueError(f"{guid}: anahtar kelime eksik.")
         for field in ("description", f"{{{CONTENT_NS}}}encoded"):
             body = item.findtext(field) or ""
-            if body.count("<iframe") != 1 or f"youtube-nocookie.com/embed/{guid}" not in body:
-                raise ValueError(f"{guid}: iframe eksik veya hatalı.")
+            themed = PLAYER_MODE != "iframe"
+            if themed:
+                player_ok = body.count("<iframe") == 0 and body.count(watch_url(guid)) == 1
+            else:
+                player_ok = body.count("<iframe") == 1 and f"youtube-nocookie.com/embed/{guid}" in body
+            if not player_ok:
+                raise ValueError(f"{guid}: oynatıcı eksik veya hatalı.")
             if "<a " in body or "<script" in body or "javascript:" in body.lower():
                 raise ValueError(f"{guid}: gövdede yasak öğe var.")
             urls = re.findall(r"https?://[^\"'\s<>]+", body)
-            if len(urls) != 1 or not urls[0].startswith("https://www.youtube-nocookie.com/embed/") \
-                    or body.count("://") != 1:
+            expected = watch_url(guid) if themed else None
+            if len(urls) != 1 or body.count("://") != 1 or \
+                    (urls[0] != expected if themed
+                     else not urls[0].startswith("https://www.youtube-nocookie.com/embed/")):
                 raise ValueError(f"{guid}: gövdede beklenmeyen URL var.")
             text_only = re.sub(r"<[^>]*>", " ", body)        # visible text, attributes excluded
+            if themed:
+                text_only = text_only.replace(expected, " ")  # the one allowed, script-converted URL
             if URL_RE.search(text_only) or "://" in text_only or "www." in text_only.lower():
                 raise ValueError(f"{guid}: görünen metinde adres var.")
 

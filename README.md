@@ -49,7 +49,8 @@ Depoda eskiden `__pycache__` commit edildiyse bir kez temizleyin: `git rm -r --c
 
 ## Blogger/BoardBlog botu için notlar
 
-- Gövde hem `<description>` hem `<content:encoded>` içindedir; bot hangisini okursa okusun iframe gelir.
+- Gövde hem `<description>` hem `<content:encoded>` içindedir; bot hangisini okursa okusun oynatıcı gelir.
+- **Oynatıcı (`PLAYER_MODE`):** Varsayılan `"theme"` modunda gövdede iframe yoktur; tek satır düz `https://www.youtube.com/watch?v=ID` metni bulunur ve BoardBlog temasının kendi betiği (`app_min.js`) onu `iframe.BLOG_video_class` oynatıcısına çevirir (tam genişlik, mobilde 16:9). Forum içe aktarırken `style`/`class` sildiği için bu yol tema dosyalarına dokunmadan çalışır. Eski, kendi kendine yeten sandbox'lı iframe için `generate_rss.py` içinde `PLAYER_MODE = "iframe"` yapın.
 - SEO alanları `media:description` (arama açıklaması), `media:keywords` (etiket/anahtar kelime) ve `media:thumbnail` (kapak; konu gövdesinde görsel/URL yoktur, bu alan yalnızca RSS'tedir) içindedir. Bunlar RSS'e eklenmiş standart Media RSS alanlarıdır; botunuz okumuyorsa yok sayılır ve gövde bozulmaz. Botun bunları Blogger "arama açıklaması" ve etiket alanlarına yazması için bot kodunda okunması gerekir.
 - `<category>` sırası değişmedi: ilki tür (Film/Dizi), ikincisi `Türkçe Dublaj`.
 
