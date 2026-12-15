@@ -1,22 +1,25 @@
-# 90'lar Nostalji RSS
+# Nostalji Film ve Dizi YouTube RSS
 
-GitHub Pages üzerinde yayımlanacak tek çıktı `rss.xml` dosyasıdır.
+1990'dan günümüze (2026 dahil) yabancı filmler ve dizi bölümleri için YouTube arama sonuçlarından tek bir RSS 2.0 akışı üretir.
 
-- 12 saatte bir GitHub Actions ile yenilenir.
-- Her videonun süresi en az 30 dakikadır; daha kısa içerikler atlanır.
-- RSS en fazla 100 kayıt tutar. Yeni kayıtlar geldikçe en eski kayıtlar çıkarılır.
-- Aynı YouTube video kimliği ikinci kez eklenmez.
-- Filmler ayrıca normalize edilmiş başlığa göre tekilleştirilir.
-- Dizilerde farklı bölüm/video kimlikleri ayrı kayıt olarak eklenebilir.
-- RSS öğesinde en fazla 60 karakterlik başlık ve video iframe'i bulunur. YouTube açıklamasında özet varsa iframe'in altında gösterilir.
-- Türkçe karakterler UTF-8 XML olarak korunur.
-- YouTube Data API anahtarı gerekmez; yt-dlp araması kullanılır.
+## Kurallar
+- Film ve her bir dizi bölümü en az 90 dakika olmalıdır.
+- Türkçe dublaj aramaları ve HD/Full HD ifadeleri önceliklidir.
+- En fazla 100 kayıt tutulur; yeni kayıtlar geldikçe en eski kayıtlar çıkarılır.
+- Aynı YouTube videosu tekrar eklenmez. Filmler ayrıca başlık benzerliğine göre yinelenmeye karşı filtrelenir.
+- Diziler farklı bölüm/video kimlikleriyle ayrı ayrı eklenebilir.
+- RSS öğesinde başlık, video iframe'i ve varsa video açıklamasından alınan özet bulunur.
+- Başlıklar 60 karakterle sınırlandırılır.
+- GitHub Actions 12 saatte bir çalışır.
+- Üretilen yayın dosyası yalnızca `rss.xml` olur. Diğer dosyalar üretim betiği ve GitHub Actions yapılandırmasıdır.
 
-## Kurulum
-1. Dosyaları GitHub deposunun köküne yükleyin.
-2. Settings > Pages > Deploy from a branch > `main` > `/ (root)` seçin.
-3. Actions sekmesinden `Update RSS` iş akışını bir kez elle çalıştırın.
-4. RSS adresi `https://KULLANICI.github.io/DEPO-ADI/rss.xml` olur.
+## GitHub Pages
+1. Dosyaları deponun kök dizinine yükleyin.
+2. Settings > Pages > Deploy from a branch bölümünde `main` ve `/ (root)` seçin.
+3. Actions sekmesinden `Update YouTube RSS` iş akışını bir kez elle çalıştırın.
+4. RSS adresi: `https://KULLANICI.github.io/DEPO-ADI/rss.xml`
 
-## Önemli sınırlar
-YouTube arama sonuçları yayın hakkını, gerçek Türkçe dublajı, 1990–1999 yapım yılını veya HD görüntü kalitesini kesin olarak doğrulamaz. Arama terimleri bunları hedefler; RSS'e düşen videoları yayınlamadan önce hak ve içerik uygunluğunu kontrol edin. YouTube açıklamasında özet yoksa özet alanı eklenmez. YouTube tarafındaki arama/erişim değişiklikleri güncellemeyi etkileyebilir.
+## Önemli doğrulama sınırı
+YouTube arama sonuçları tek başına yapım yılını, Türkçe dublajı, HD görüntü kalitesini veya yayın hakkını kesin doğrulamaz. Arama terimleri bu özellikleri hedefler; otomatik keşif hatalı sonuçlar da getirebilir. Yalnızca yayıncının hak sahibi olduğu, lisansladığı veya paylaşılmasına izin verdiği içerikleri kullanın.
+
+YouTube arama erişimi değişebilir. Bir çalıştırmada yeni uygun sonuç bulunamazsa önceki geçerli RSS korunur.

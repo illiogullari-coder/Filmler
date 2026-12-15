@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create one rolling RSS feed containing up to 100 1990s film/series videos."""
+"""Create one rolling RSS feed of 1990-present films and series episodes."""
 from datetime import datetime, timezone
 from email.utils import format_datetime, parsedate_to_datetime
 from pathlib import Path
@@ -13,18 +13,18 @@ import yt_dlp
 
 OUTPUT = Path("rss.xml")
 MAX_ITEMS = 100
-MIN_SECONDS = 30 * 60  # Reject every video shorter than 30 minutes.
+MIN_SECONDS = 90 * 60  # Films and individual series episodes must be at least 90 minutes.
 PER_SEARCH = 40
 CONTENT_NS = "http://purl.org/rss/1.0/modules/content/"
 ET.register_namespace("content", CONTENT_NS)
 
-# Searches focus on 1990–1999, Turkish dubbing, full-length uploads and HD.
+# Searches cover 1990 through 2026, Turkish dubbing, full-length uploads and HD.
 # Official-channel wording is intentional; search results still require rights review.
 SEARCHES = [
-    ("1990s movie full movie Turkish dubbed official HD", "Film"),
-    ("90lar yabancı film Türkçe dublaj full film resmi kanal HD 1080p", "Film"),
-    ("1990s TV series full episode Turkish dubbed official HD", "Dizi"),
-    ("90lar yabancı dizi Türkçe dublaj full bölüm resmi kanal HD", "Dizi"),
+    ("1990..2026 foreign movie full movie Turkish dubbed official HD", "Film"),
+    ("1990 2026 yabancı film Türkçe dublaj full film resmi kanal HD 1080p", "Film"),
+    ("1990..2026 foreign TV series full episode Turkish dubbed official HD", "Dizi"),
+    ("1990 2026 yabancı dizi Türkçe dublaj full bölüm resmi kanal HD", "Dizi"),
 ]
 
 NOISE = re.compile(
@@ -120,8 +120,11 @@ def extract_video_id(value):
     return match.group(1) if match else (value if re.fullmatch(r"[A-Za-z0-9_-]{11}", value) else None)
 
 
-def fetch_new():
+def fetch_new(existing_items=None):
     discovered = {}
+    existing_items = existing_items or []
+    existing_ids = {x["id"] for x in existing_items}
+    existing_kinds = {x["id"]: x["kind"] for x in existing_items}
     flat_opts = {
         "quiet": True, "no_warnings": True, "skip_download": True,
         "extract_flat": "in_playlist", "ignoreerrors": True,
@@ -145,6 +148,10 @@ def fetch_new():
                     continue
                 discovered[video_id] = {"id": video_id, "kind": kind}
 
+    # Recheck saved entries too, so the new 90-minute minimum removes old short items.
+    for video_id in existing_ids:
+        discovered.setdefault(video_id, {"id": video_id, "kind": None})
+
     full = []
     detail_opts = {
         "quiet": True, "no_warnings": True, "skip_download": True,
@@ -162,10 +169,11 @@ def fetch_new():
             raw = (info.get("title") or "").strip()
             if not raw:
                 continue
+            kind = meta["kind"] or existing_kinds.get(video_id, "Film")
             full.append({
                 "id": video_id,
-                "title": seo_title(raw, meta["kind"]),
-                "kind": meta["kind"],
+                "title": seo_title(raw, kind),
+                "kind": kind,
                 "date": utc_date(info),
                 "summary": (info.get("description") or "").strip(),
             })
@@ -198,9 +206,9 @@ def render_content(video):
 def write_feed(videos):
     rss = ET.Element("rss", {"version": "2.0"})
     channel = ET.SubElement(rss, "channel")
-    ET.SubElement(channel, "title").text = "90'lar Nostalji | Film ve Dizi"
+    ET.SubElement(channel, "title").text = "Nostalji Arşivi | Türkçe Dublaj Film ve Dizi"
     ET.SubElement(channel, "link").text = "https://www.youtube.com/"
-    ET.SubElement(channel, "description").text = "1990–1999 yabancı film ve diziler | Türkçe dublaj | 30 dakika ve üzeri"
+    ET.SubElement(channel, "description").text = "1990–2026 yabancı film ve dizi bölümleri | Türkçe dublaj | HD öncelikli | 90 dakika ve üzeri"
     ET.SubElement(channel, "language").text = "tr-TR"
     ET.SubElement(channel, "lastBuildDate").text = format_datetime(datetime.now(timezone.utc))
 
@@ -222,7 +230,7 @@ def write_feed(videos):
 
 def main():
     old = parse_existing()
-    new = fetch_new()
+    new = fetch_new(old)
     # Merge newest first. Never repeat the same YouTube video ID.
     by_id = {}
     for item in sorted(new + old, key=lambda x: x["date"], reverse=True):
@@ -248,7 +256,7 @@ def main():
         print("No qualifying videos found; existing RSS was left unchanged.", file=sys.stderr)
         return 1
     write_feed(final)
-    print(f"rss.xml updated: {len(final)} items (max {MAX_ITEMS}; min duration 30 minutes).")
+    print(f"rss.xml updated: {len(final)} items (max {MAX_ITEMS}; min duration 90 minutes).")
     return 0
 
 
