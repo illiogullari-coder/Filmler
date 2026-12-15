@@ -892,10 +892,6 @@ def render_content(video: dict) -> str:
         f'<h3 style="margin:18px 0 10px;color:{C_TEXT};font-size:17px;font-weight:700;">Video Bilgileri</h3>'
         f'<div style="margin:0 0 4px;color:{C_TEXT};font-size:15px;font-weight:600;">{"".join(facts)}</div>'
     )
-    parts.append(
-        f'<p style="margin:10px 0 0;padding-top:10px;border-top:1px solid {C_LINE};color:{C_MUTED};font-size:12px;">'
-        'Video oynatımı, içerik sahibinin YouTube üzerindeki yerleştirme iznine bağlıdır.</p>'
-    )
     parts.append('</div></div>')
     return "".join(parts)
 
