@@ -183,9 +183,9 @@ class RenderTests(unittest.TestCase):
         self.assertIn("TÜRKÇE DUBLAJ", body)
         self.assertIn("1 sa 42 dk", body)
         self.assertIn("Özet", body)
-        self.assertIn("padding-bottom:56.25%", body)
-        self.assertEqual(body.count("<iframe"), 1)
-        self.assertEqual(body.count("://"), 1)      # the iframe src is the only URL
+        self.assertEqual(body.count("<iframe"), 0)   # the theme script builds the player
+        self.assertEqual(body.count("://"), 1)      # the watch URL is the only address
+        self.assertIn(">https://www.youtube.com/watch?v=abcdefghijk</p>", body)
         self.assertNotIn("<a ", body)
         self.assertEqual(rss.render_content(make_video(kind="Dizi")).count("DİZİ"), 1)
 
@@ -224,7 +224,7 @@ class FeedTests(unittest.TestCase):
         self.assertIsNone(item.find("link"))
         self.assertEqual([c.text for c in item.findall("category")], ["Film", "Türkçe Dublaj"])
         self.assertEqual(item.findtext("description"), item.findtext(f"{{{rss.CONTENT_NS}}}encoded"))
-        self.assertIn("youtube-nocookie.com/embed/abcdefghijk", item.findtext("description"))
+        self.assertIn("https://www.youtube.com/watch?v=abcdefghijk", item.findtext("description"))
         self.assertLessEqual(len(item.findtext("title")), 60)
 
     def test_output_is_deterministic(self):
@@ -233,7 +233,7 @@ class FeedTests(unittest.TestCase):
 
     def test_validator_rejects_bad_feed(self):
         path = self._write([make_video()])
-        broken = path.read_text(encoding="utf-8").replace("youtube-nocookie.com/embed/abcdefghijk", "x")
+        broken = path.read_text(encoding="utf-8").replace("https://www.youtube.com/watch?v=abcdefghijk", "x")
         path.write_text(broken, encoding="utf-8")
         with self.assertRaises(ValueError):
             rss.validate_feed(path, 1)
@@ -256,6 +256,25 @@ class FeedTests(unittest.TestCase):
             rss.OUTPUT.write_text(xml, encoding="utf-8")
             saved = rss.parse_existing()
             self.assertEqual([(s["id"], s["kind"]) for s in saved], [("AbCdEfGhI12", "Dizi")])
+
+    def test_theme_mode_validator_rejects_extra_iframe_or_foreign_url(self):
+        path = self._write([make_video()])
+        good = path.read_text(encoding="utf-8")
+        for bad in (good.replace("&lt;/p&gt;", "&lt;/p&gt;&lt;iframe src=\"x\"&gt;&lt;/iframe&gt;", 1),
+                    good.replace("https://www.youtube.com/watch?v=abcdefghijk",
+                                 "https://evil.example/watch?v=abcdefghijk", 1)):
+            path.write_text(bad, encoding="utf-8")
+            with self.assertRaises(ValueError):
+                rss.validate_feed(path, 1)
+
+    def test_iframe_mode_still_works_and_validates(self):
+        with patch.object(rss, "PLAYER_MODE", "iframe"):
+            body = rss.render_content(make_video())
+            self.assertEqual(body.count("<iframe"), 1)
+            self.assertEqual(body.count("://"), 1)
+            self.assertIn("padding-bottom:56.25%", body)
+            path = self._write([make_video()])
+            rss.validate_feed(path, 1)
 
     def test_feed_roundtrips_through_parse_existing(self):
         path = self._write([make_video(kind="Dizi")])
