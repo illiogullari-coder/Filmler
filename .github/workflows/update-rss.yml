@@ -1,4 +1,4 @@
-name: Update RSS
+name: Update Film-Dizi RSS
 
 on:
   workflow_dispatch:
@@ -9,8 +9,8 @@ permissions:
   contents: write
 
 concurrency:
-  group: update-rss
-  cancel-in-progress: true
+  group: film-dizi-rss
+  cancel-in-progress: false
 
 jobs:
   update:
@@ -24,14 +24,25 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: false
 
-      - name: Generate RSS with YouTube Data API
+      - name: Test RSS generator
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+          PYTHONUTF8: "1"
+        run: python -m unittest discover -s tests -v
+
+      - name: Generate and validate RSS
         env:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          RSS_SITE_URL: https://illiogullari-coder.github.io/Filmler/
+          PYTHONUNBUFFERED: "1"
+          PYTHONDONTWRITEBYTECODE: "1"
+          PYTHONUTF8: "1"
         run: python generate_rss.py
 
       - name: Publish rss.xml only
         uses: stefanzweifel/git-auto-commit-action@v5
         with:
-          commit_message: "Update RSS feed"
+          commit_message: "Update film and series RSS"
           file_pattern: rss.xml
