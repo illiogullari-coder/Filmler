@@ -93,7 +93,9 @@ KIND_LABEL = {"Film": "FİLM", "Dizi": "DİZİ"}   # str.upper() would give "FIL
 # ----------------------------------------------------------------- regexes
 SPACE = re.compile(r"\s+")
 URL_RE = re.compile(
-    r"(?ix)(?:\b(?:https?://|www\.)[^\s<>\"']+|"
+    # any "scheme://" (http, https, ftp, hxxp, "https ://", "foohttps://"), even when
+    # nothing follows it, then bare "www." hosts, then a stray "://" left over
+    r"(?ix)(?:[a-z][a-z0-9+.-]*[ \t]?:[ \t]?/{2,}[^\s<>\"']*|:/{2,}|\bwww\.[^\s<>\"']+|"
     r"(?<![@\w.-])(?:[a-z0-9-]+\.)+(?:com|net|org|edu|gov|io|tv|co|me|app|dev|info|biz|tr|uk|de|fr|ru|xyz|be|ly|gl|cc|ai|link|site|online|page|shop|store|club|top|us|ca|au|nl|pl|gr|ws|tk|ee|fm)"
     r"(?![\w-])(?:/[^\s<>\"']*)?)"
 )
