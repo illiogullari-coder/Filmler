@@ -1,25 +1,30 @@
-# Nostalji Film ve Dizi YouTube RSS
+# Nostalji Film ve Dizi RSS (YouTube Data API)
 
-1990'dan günümüze (2026 dahil) yabancı filmler ve dizi bölümleri için YouTube arama sonuçlarından tek bir RSS 2.0 akışı üretir.
+Tek bir `rss.xml` üretir. GitHub Actions 12 saatte bir çalışır.
 
-## Kurallar
-- Film ve her bir dizi bölümü en az 90 dakika olmalıdır.
-- Türkçe dublaj aramaları ve HD/Full HD ifadeleri önceliklidir.
-- En fazla 100 kayıt tutulur; yeni kayıtlar geldikçe en eski kayıtlar çıkarılır.
-- Aynı YouTube videosu tekrar eklenmez. Filmler ayrıca başlık benzerliğine göre yinelenmeye karşı filtrelenir.
-- Diziler farklı bölüm/video kimlikleriyle ayrı ayrı eklenebilir.
-- RSS öğesinde başlık, video iframe'i ve varsa video açıklamasından alınan özet bulunur.
-- Başlıklar 60 karakterle sınırlandırılır.
-- GitHub Actions 12 saatte bir çalışır.
-- Üretilen yayın dosyası yalnızca `rss.xml` olur. Diğer dosyalar üretim betiği ve GitHub Actions yapılandırmasıdır.
+## Kurulum
+1. ZIP içeriğini GitHub deponuzun kök dizinine yükleyin.
+2. Google Cloud Console'da bir proje oluşturun ve **YouTube Data API v3** etkinleştirin.
+3. API anahtarı oluşturun. Anahtarı mümkünse HTTP/API kısıtlamalarıyla koruyun; YouTube Data API v3 kısıtlamasını seçin.
+4. GitHub deposunda **Settings → Secrets and variables → Actions → New repository secret** yolunu açın.
+5. Secret adı `YOUTUBE_API_KEY`, değeri Google Cloud'dan aldığınız API anahtarı olsun.
+6. **Actions → Update RSS → Run workflow** ile ilk çalıştırmayı başlatın.
+7. GitHub Pages'i `main` dalı ve `/ (root)` klasörü üzerinden yayımlayın.
+8. RSS adresiniz: `https://KULLANICI.github.io/DEPO-ADI/rss.xml`
 
-## GitHub Pages
-1. Dosyaları deponun kök dizinine yükleyin.
-2. Settings > Pages > Deploy from a branch bölümünde `main` ve `/ (root)` seçin.
-3. Actions sekmesinden `Update YouTube RSS` iş akışını bir kez elle çalıştırın.
-4. RSS adresi: `https://KULLANICI.github.io/DEPO-ADI/rss.xml`
+## Filtreler
+- Film ve dizi videoları için minimum süre 90 dakikadır.
+- YouTube aramasında HD ve uzun video filtresi kullanılır; ayrıntıda 90 dakika ve gömülebilir olma durumu tekrar kontrol edilir.
+- En fazla 100 kayıt, en yeniden eskiye sıralanır.
+- Aynı video kimliği tekrarlanmaz; filmlerde başlık tekrarları da ayıklanır.
+- Dizi kayıtları farklı video kimlikleriyle ayrı ayrı kalabilir.
+- RSS içeriğinde video iframe'i ve varsa açıklama metni bulunur.
+- Başlık 60 karakteri aşmaz.
+- Yalnızca `rss.xml` yayın çıktısı olarak değiştirilir.
 
-## Önemli doğrulama sınırı
-YouTube arama sonuçları tek başına yapım yılını, Türkçe dublajı, HD görüntü kalitesini veya yayın hakkını kesin doğrulamaz. Arama terimleri bu özellikleri hedefler; otomatik keşif hatalı sonuçlar da getirebilir. Yalnızca yayıncının hak sahibi olduğu, lisansladığı veya paylaşılmasına izin verdiği içerikleri kullanın.
+## Önemli sınırlar
+YouTube Data API üretim yılını veya ses dilini güvenilir biçimde bildirmez. Arama ifadeleri Türkçe dublajı hedefler; Türkçe dublajı kesin garanti etmez. `videoDefinition=high` HD araması yapar. API, 1990–2026 üretim yıllarını kesin bir yapım yılı filtresi olarak uygulayamaz; bulunan videoların yükleme tarihi RSS sıralaması için kullanılır. Video yükleyicisinin yayın hakkı ayrıca doğrulanmalıdır.
 
-YouTube arama erişimi değişebilir. Bir çalıştırmada yeni uygun sonuç bulunamazsa önceki geçerli RSS korunur.
+API kotası: Her `search.list` çağrısı 100 birim, `videos.list` çağrısı 1 birimdir. Bu proje dört arama yapar; günde iki çalıştırma için yaklaşık 800 arama birimi/gün tüketir (video ayrıntı çağrıları buna az miktarda eklenir). Varsayılan günlük kota genellikle bunun üzerindedir; Google Cloud projenizdeki gerçek kotayı kontrol edin.
+
+API hatası olursa mevcut RSS dosyası korunur. Uygun video bulunamazsa mevcut RSS korunur ve iş akışı başarısız görünmez.

@@ -1,1 +1,1 @@
-yt-dlp>=2025.1.15
+# Python standard library only; no pip packages required.
