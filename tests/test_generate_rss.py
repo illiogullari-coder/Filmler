@@ -469,7 +469,11 @@ class SeoTests(unittest.TestCase):
         ns = "{" + rss.MEDIA_NS + "}"
         self.assertLessEqual(len(item.findtext(ns + "description")), 155)
         self.assertIn("türkçe dublaj", item.findtext(ns + "keywords"))
-        self.assertEqual(item.find(ns + "thumbnail").get("url"), "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg")
+        self.assertIsNone(item.find(ns + "thumbnail"))       # default: no cover image for the import bot
+        with patch.object(rss, "ITEM_THUMBNAIL", True):
+            item2 = ET.fromstring(rss.build_feed_xml([make_video()])).find("channel/item")
+            self.assertEqual(item2.find(ns + "thumbnail").get("url"),
+                             "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg")
         self.assertNotIn("ytimg", item.findtext("description"))
 
     def test_html_is_balanced_and_safe(self):
