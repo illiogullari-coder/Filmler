@@ -175,10 +175,9 @@ class SummaryTests(unittest.TestCase):
 class RenderTests(unittest.TestCase):
     def test_netflix_card_structure(self):
         body = rss.render_content(make_video())
-        self.assertIn("#19283C", body)      # BoardBlog dark skin card colour
-        self.assertIn("#F5C542", body)      # BoardBlog accent
-        self.assertNotIn("#e50914", body)   # no Netflix red
-        self.assertNotIn("#141414", body)
+        self.assertIn("#141414", body)      # Netflix-style dark card
+        self.assertIn("#E50914", body)      # accent red
+        self.assertNotIn("Netflix", body)   # the brand name itself never appears in a post
         self.assertIn("FİLM", body)
         self.assertIn("TÜRKÇE DUBLAJ", body)
         self.assertIn("1 sa 42 dk", body)
@@ -510,10 +509,22 @@ class SeoTests(unittest.TestCase):
         for field in (rss.meta_description(video), " ".join(rss.keyword_list(video)), video["title"]):
             self.assertNotRegex(field, r"://|www\.|\.com|\.net")
 
-    def test_card_colours_follow_theme_variables(self):
+    def test_forum_palette_still_follows_theme_variables(self):
+        self.addCleanup(rss.use_palette, rss.CARD_PALETTE)
+        rss.use_palette("forum")
         body = rss.render_content(make_video())
         for var in ("var(--page,#19283C)", "var(--ink,#F1F5FA)", "var(--link,#F5C542)", "var(--muted,#A8B7CC)"):
             self.assertIn(var, body)
+
+    def test_netflix_card_uses_only_plain_css_importers_keep(self):
+        body = rss.render_content(make_video(kind="Dizi", tag="S01E05", year="2016"))
+        for risky in ("var(", "clamp(", "position:", "aspect-ratio", "calc(", "<iframe", "<style"):
+            self.assertNotIn(risky, body)
+        self.assertIn('<table border="0" cellpadding="0" cellspacing="0"', body)   # facts survive CSS stripping
+        self.assertEqual(body.count("<tr>"), 8)
+        # chips stay readable if CSS is stripped: a hidden " · " sits between them
+        self.assertEqual(body.count(rss.CHIP_SEP), 3)
+        self.assertIn("TÜRKÇE DUBLAJ</span>" + rss.CHIP_SEP + "<span", body)
 
     def test_validator_rejects_foreign_url(self):
         tmp = tempfile.TemporaryDirectory()
