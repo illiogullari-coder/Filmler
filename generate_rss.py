@@ -689,6 +689,9 @@ IFRAME_SANDBOX = ("allow-scripts allow-same-origin allow-presentation "
 #              the post depends on inline CSS/classes that the forum's importer strips.
 #   "iframe" - the self-contained sandboxed iframe (needs a reader that keeps inline CSS).
 PLAYER_MODE = "theme"
+# The import bot prepends an item's media:thumbnail as a cover image whenever the post has none,
+# which duplicates the player. False keeps it out of the feed (the post still carries the video).
+ITEM_THUMBNAIL = False
 
 
 def _esc(text: str) -> str:
@@ -712,9 +715,9 @@ def _chip(text: str, color: str | None = None, border: str | None = None) -> str
     )
 
 
-# Between chips: hidden when the card's CSS survives, a plain " · " when an importer strips it
+# Between chips: zero-size when the card's CSS survives, a plain " · " when an importer strips it
 # (otherwise the chips run together as "TÜRKÇE DUBLAJHD1 sa 22 dk").
-CHIP_SEP = '<span style="display:none;"> · </span>'
+CHIP_SEP = '<span style="font-size:0;line-height:0;"> · </span>'
 
 
 def _fact(label: str, value: str) -> str:
@@ -896,8 +899,9 @@ def render_content(video: dict) -> str:
         f'<h2 style="margin:0 0 12px;padding:0;border:0;color:{C_TEXT};font-size:26px;'
         f'line-height:1.25;font-weight:700;">{_esc(heading)}</h2>',
         f'<div style="margin:0 0 10px;">{CHIP_SEP.join(chips)}</div>',
-        f'<div style="margin:0 0 16px;padding:12px 16px;background:#1F1F1F;border-left:4px solid {C_GOLD};">'
-        f'<p style="margin:0;color:{C_BODY};font-size:15px;line-height:1.7;">{_esc(lead_text(video))}</p></div>',
+        f'<blockquote style="margin:0 0 16px;padding:12px 16px;background:#1F1F1F;border:0;'
+        f'border-left:4px solid {C_GOLD};border-radius:0;">'
+        f'<p style="margin:0;color:{C_BODY};font-size:15px;line-height:1.7;">{_esc(lead_text(video))}</p></blockquote>',
     ]
     paragraphs = summary_paragraphs(video.get("summary") or "")
     if paragraphs:
@@ -970,9 +974,10 @@ def build_feed_xml(videos: list[dict]) -> str:
             clean_xml_text(meta_description(video))
         ET.SubElement(item, f"{{{MEDIA_NS}}}keywords").text = \
             clean_xml_text(", ".join(keyword_list(video)))
-        ET.SubElement(item, f"{{{MEDIA_NS}}}thumbnail", {
-            "url": thumbnail_url(video["id"]), "width": "480", "height": "360",
-        })
+        if ITEM_THUMBNAIL:
+            ET.SubElement(item, f"{{{MEDIA_NS}}}thumbnail", {
+                "url": thumbnail_url(video["id"]), "width": "480", "height": "360",
+            })
     ET.indent(rss, space="  ")
     return '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(rss, encoding="unicode") + "\n"
 
