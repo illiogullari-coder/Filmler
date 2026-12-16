@@ -655,20 +655,27 @@ def select_final(videos: list[dict]) -> list[dict]:
     return final
 
 
-# ------------------------------------------------- HTML (Netflix x BoardBlog)
-# Colours follow the active Blogger skin through the theme's own CSS variables
-# (blue, orange and BoardBlog dark skins all define them in style.css). The
-# fallback after each comma is the BoardBlog dark skin, used by feed readers or
-# importers that do not know the variables.
-C_CARD = "var(--page,#19283C)"
-C_PLAYER = "#0B1422"                 # player backdrop (same in every skin)
-C_LINE = "var(--line,#2A3F5C)"
-C_LINE2 = "var(--line-2,#3C5A82)"
-C_TEXT = "var(--ink,#F1F5FA)"
-C_BODY = "var(--text,#DCE5F0)"
-C_MUTED = "var(--muted,#A8B7CC)"
-C_GOLD = "var(--link,#F5C542)"        # accent: blue / orange / gold per skin
-C_GREEN = "var(--green,#32C98A)"
+# ------------------------------------------------- HTML (Netflix card)
+# Plain literal colours and only simple CSS (no var(), clamp() or positioning), the same
+# subset the sister film script uses, so importers that filter inline CSS keep as much of
+# the card as possible. "forum" is the previous BoardBlog look (theme variables).
+CARD_PALETTE = "netflix"            # "netflix" | "forum"
+PALETTES = {
+    "netflix": {"C_CARD": "#141414", "C_PLAYER": "#000000", "C_LINE": "#333333", "C_LINE2": "#4D4D4D",
+                "C_TEXT": "#FFFFFF", "C_BODY": "#E5E5E5", "C_MUTED": "#B3B3B3",
+                "C_GOLD": "#E50914", "C_GREEN": "#46D369"},      # C_GOLD = accent colour
+    "forum": {"C_CARD": "var(--page,#19283C)", "C_PLAYER": "#0B1422", "C_LINE": "var(--line,#2A3F5C)",
+              "C_LINE2": "var(--line-2,#3C5A82)", "C_TEXT": "var(--ink,#F1F5FA)",
+              "C_BODY": "var(--text,#DCE5F0)", "C_MUTED": "var(--muted,#A8B7CC)",
+              "C_GOLD": "var(--link,#F5C542)", "C_GREEN": "var(--green,#32C98A)"},
+}
+
+
+def use_palette(name: str) -> None:
+    globals().update(PALETTES[name])
+
+
+use_palette(CARD_PALETTE)
 FONT = "system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,'Noto Sans',sans-serif"
 MONTHS_TR = ("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
              "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")
@@ -697,18 +704,25 @@ def format_date_tr(value: datetime) -> str:
     return f"{value.day} {MONTHS_TR[value.month - 1]} {value.year}"
 
 
-def _chip(text: str, color: str = C_MUTED, border: str = C_LINE2) -> str:
+def _chip(text: str, color: str | None = None, border: str | None = None) -> str:
     return (
         f'<span style="display:inline-block;margin:0 6px 6px 0;padding:1px 9px;'
-        f'border:1px solid {border};border-radius:3px;color:{color};'
+        f'border:1px solid {border or C_LINE2};border-radius:3px;color:{color or C_MUTED};'
         f'font-size:12px;font-weight:700;letter-spacing:.4px;line-height:1.7;">{_esc(text)}</span>'
     )
 
 
+# Between chips: hidden when the card's CSS survives, a plain " · " when an importer strips it
+# (otherwise the chips run together as "TÜRKÇE DUBLAJHD1 sa 22 dk").
+CHIP_SEP = '<span style="display:none;"> · </span>'
+
+
 def _fact(label: str, value: str) -> str:
+    cell = f"padding:9px 0;border:0;border-bottom:1px solid {C_LINE};background:transparent;"
     return (
-        '<div style="display:inline-block;vertical-align:top;min-width:130px;margin:0 22px 12px 0;">'
-        f'<div style="color:{C_MUTED};font-size:12px;font-weight:400;">{_esc(label)}</div>{_esc(value)}</div>'
+        f'<tr><td valign="top" width="150" style="{cell}width:150px;padding-right:14px;color:{C_MUTED};font-size:14px;'
+        f'white-space:nowrap;"><b style="font-weight:400;">{_esc(label)}</b></td>'
+        f'<td valign="top" style="{cell}color:{C_TEXT};font-size:15px;font-weight:600;">{_esc(value)}</td></tr>'
     )
 
 
@@ -749,7 +763,7 @@ def make_player(video_id: str, title: str) -> str:
     if not YOUTUBE_ID_RE.fullmatch(video_id or ""):
         raise ValueError("Geçersiz YouTube video kimliği")
     # plain text on its own line: the theme script replaces it with the player
-    return (f'<p style="margin:0;padding:12px 20px 0;color:{C_MUTED};font-size:13px;'
+    return (f'<p style="margin:0;padding:12px 0 0;text-indent:20px;color:{C_MUTED};font-size:13px;'
             f'line-height:1.5;word-break:break-all;">{watch_url(video_id)}</p>')
 
 
@@ -876,13 +890,14 @@ def render_content(video: dict) -> str:
         f'background:{C_CARD};color:{C_TEXT};border:1px solid {C_LINE};border-top:3px solid {C_GOLD};'
         f'border-radius:8px;overflow:hidden;font-family:{FONT};line-height:1.6;">',
         make_player(video["id"], video["title"]),
-        '<div style="padding:18px 20px 20px;padding:clamp(14px,3.5vw,24px);">',
+        '<div style="padding:20px 20px 22px;">',
         f'<div style="margin:0 0 6px;color:{C_GOLD};font-size:12px;font-weight:700;'
         f'letter-spacing:2px;">{KIND_LABEL[kind]}</div>',
-        f'<h2 style="margin:0 0 12px;color:{C_TEXT};font-size:22px;font-size:clamp(20px,4.4vw,28px);'
+        f'<h2 style="margin:0 0 12px;padding:0;border:0;color:{C_TEXT};font-size:26px;'
         f'line-height:1.25;font-weight:700;">{_esc(heading)}</h2>',
-        f'<div style="margin:0 0 8px;">{"".join(chips)}</div>',
-        f'<p style="margin:0 0 14px;color:{C_BODY};font-size:15px;">{_esc(lead_text(video))}</p>',
+        f'<div style="margin:0 0 10px;">{CHIP_SEP.join(chips)}</div>',
+        f'<div style="margin:0 0 16px;padding:12px 16px;background:#1F1F1F;border-left:4px solid {C_GOLD};">'
+        f'<p style="margin:0;color:{C_BODY};font-size:15px;line-height:1.7;">{_esc(lead_text(video))}</p></div>',
     ]
     paragraphs = summary_paragraphs(video.get("summary") or "")
     if paragraphs:
@@ -910,8 +925,9 @@ def render_content(video: dict) -> str:
     if video.get("channel"):
         facts.append(_fact("Kanal", video["channel"]))
     parts.append(
-        f'<h3 style="margin:18px 0 10px;color:{C_TEXT};font-size:17px;font-weight:700;">Video Bilgileri</h3>'
-        f'<div style="margin:0 0 4px;color:{C_TEXT};font-size:15px;font-weight:600;">{"".join(facts)}</div>'
+        f'<h3 style="margin:20px 0 8px;color:{C_TEXT};font-size:17px;font-weight:700;">Video Bilgileri</h3>'
+        '<table border="0" cellpadding="0" cellspacing="0" style="display:table;width:100%;border:0;border-collapse:collapse;">'
+        f'<tbody>{"".join(facts)}</tbody></table>'
     )
     parts.append('</div></div>')
     return "".join(parts)
