@@ -691,7 +691,7 @@ IFRAME_SANDBOX = ("allow-scripts allow-same-origin allow-presentation "
 PLAYER_MODE = "theme"
 # The import bot prepends an item's media:thumbnail as a cover image whenever the post has none,
 # which duplicates the player. False keeps it out of the feed (the post still carries the video).
-ITEM_THUMBNAIL = False
+ITEM_THUMBNAIL = True
 
 
 def _esc(text: str) -> str:
